@@ -1,0 +1,127 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Atelier design tokens.
+  Palette: warm ivory canvas, deep ink ink-text, a single restrained accent
+  (muted "rosewood" gold). Calm like iOS, editorial like Vogue.
+*/
+@layer base {
+  :root {
+    --background: 40 33% 98%; /* ivory */
+    --foreground: 30 8% 12%; /* near-black ink */
+
+    --card: 0 0% 100%;
+    --card-foreground: 30 8% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 30 8% 12%;
+
+    --primary: 28 7% 14%; /* ink — primary buttons are confident black */
+    --primary-foreground: 40 33% 98%;
+
+    --secondary: 36 22% 94%;
+    --secondary-foreground: 30 8% 18%;
+
+    --muted: 36 18% 95%;
+    --muted-foreground: 30 6% 44%;
+
+    --accent: 18 36% 52%; /* rosewood */
+    --accent-foreground: 40 33% 98%;
+
+    --destructive: 0 62% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 32 14% 90%;
+    --input: 32 14% 88%;
+    --ring: 18 36% 52%;
+
+    --shadow: 30 20% 20%;
+    --radius: 1.25rem; /* generous, iOS-soft */
+  }
+
+  .dark {
+    --background: 30 8% 8%;
+    --foreground: 40 20% 94%;
+
+    --card: 30 8% 11%;
+    --card-foreground: 40 20% 94%;
+
+    --popover: 30 8% 11%;
+    --popover-foreground: 40 20% 94%;
+
+    --primary: 40 20% 94%;
+    --primary-foreground: 30 8% 10%;
+
+    --secondary: 30 6% 16%;
+    --secondary-foreground: 40 20% 92%;
+
+    --muted: 30 6% 16%;
+    --muted-foreground: 36 8% 62%;
+
+    --accent: 18 40% 58%;
+    --accent-foreground: 30 8% 10%;
+
+    --destructive: 0 55% 48%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 30 6% 20%;
+    --input: 30 6% 22%;
+    --ring: 18 40% 58%;
+
+    --shadow: 0 0% 0%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "ss01", "cv01";
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Editorial headings use the serif display face by default */
+  h1, h2, h3 {
+    @apply font-display tracking-tight;
+  }
+}
+
+@layer components {
+  /* Frosted-glass surface — used for nav bars, sheets, floating cards */
+  .glass {
+    @apply border border-white/40 bg-white/60 backdrop-blur-glass dark:border-white/10 dark:bg-white/5;
+    box-shadow: var(--tw-shadow, 0 8px 32px hsl(var(--shadow) / 0.12));
+  }
+
+  /* Soft skeleton shimmer for loading states */
+  .skeleton {
+    @apply relative overflow-hidden rounded-2xl bg-muted;
+  }
+  .skeleton::after {
+    @apply absolute inset-0 -translate-x-full animate-shimmer;
+    content: "";
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(0 0% 100% / 0.45),
+      transparent
+    );
+  }
+
+  /* Editorial eyebrow label */
+  .eyebrow {
+    @apply text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground;
+  }
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

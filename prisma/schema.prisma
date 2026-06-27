@@ -1,0 +1,287 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// AI Fashion Stylist — Prisma schema
+// Postgres (Supabase). `User.id` mirrors the Supabase `auth.users.id` (uuid).
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ── Enums ────────────────────────────────────────────────────────────────────
+
+enum StyleType {
+  MINIMAL
+  CASUAL
+  BUSINESS
+  STREETWEAR
+  LUXURY
+  SPORT
+}
+
+enum Lifestyle {
+  WORK
+  UNIVERSITY
+  TRAVEL
+  EVENTS
+}
+
+enum ClothingCategory {
+  TOP
+  BOTTOM
+  OUTERWEAR
+  DRESS
+  SHOES
+  ACCESSORY
+  BAG
+}
+
+enum Season {
+  SPRING
+  SUMMER
+  AUTUMN
+  WINTER
+  ALL_SEASON
+}
+
+enum EventType {
+  WEDDING
+  DATE
+  INTERVIEW
+  PARTY
+  VACATION
+  BUSINESS_MEETING
+  GYM
+}
+
+enum OutfitSource {
+  DAILY
+  EVENT
+  CHAT
+  WARDROBE
+}
+
+enum Plan {
+  FREE
+  PREMIUM
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  TRIALING
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+}
+
+enum AiFeature {
+  STYLE_ANALYSIS
+  OUTFIT_GENERATION
+  EVENT_PLANNER
+  WARDROBE_SCAN
+  CHAT
+}
+
+// ── Core identity ────────────────────────────────────────────────────────────
+
+model User {
+  id        String   @id @db.Uuid // == auth.users.id
+  email     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  profile        Profile?
+  subscription   Subscription?
+  styleAnalyses  StyleAnalysis[]
+  wardrobeItems  WardrobeItem[]
+  outfits        Outfit[]
+  events         Event[]
+  chatThreads    ChatThread[]
+  usageRecords   UsageRecord[]
+
+  @@map("users")
+}
+
+model Profile {
+  id               String      @id @default(cuid())
+  userId           String      @unique @db.Uuid
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName      String?
+  preferredStyles  StyleType[] @default([])
+  favoriteColors   String[]    @default([]) // hex or named, free-form
+  lifestyles       Lifestyle[] @default([])
+  heightCm         Int? // optional, never inferred
+  bodyNotes        String? // optional, user-supplied only
+  onboardingDone   Boolean     @default(false)
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@map("profiles")
+}
+
+// ── AI artifacts ─────────────────────────────────────────────────────────────
+
+model StyleAnalysis {
+  id              String   @id @default(cuid())
+  userId          String   @db.Uuid
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceImagePath String // storage path, not a public URL
+  styleName       String // e.g. "Modern Minimal"
+  summary         String   @db.Text
+  bestColors      String[] @default([])
+  avoidColors     String[] @default([])
+  recommended     String[] @default([]) // recommended item types
+  styleDirection  String?  @db.Text
+  colorSeason     String? // seasonal color analysis, e.g. "Deep Autumn"
+  undertone       String? // "warm" | "cool" | "neutral"
+  raw             Json // full structured model output, for auditing/versioning
+  modelVersion    String // prompt + model version for reproducibility
+  createdAt       DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("style_analyses")
+}
+
+model WardrobeItem {
+  id         String           @id @default(cuid())
+  userId     String           @db.Uuid
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  imagePath  String
+  name       String
+  category   ClothingCategory
+  colors     String[]         @default([])
+  style      StyleType?
+  season     Season           @default(ALL_SEASON)
+  notes      String?
+  createdAt  DateTime         @default(now())
+
+  outfitItems OutfitItem[]
+
+  @@index([userId, category])
+  @@map("wardrobe_items")
+}
+
+model Outfit {
+  id          String       @id @default(cuid())
+  userId      String       @db.Uuid
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  source      OutfitSource
+  title       String // e.g. "Today's outfit"
+  occasion    String? // free-form or event label
+  rationale   String       @db.Text // "Why this outfit works"
+  // Denormalized text description (works even without a digital wardrobe)
+  topText     String?
+  bottomText  String?
+  shoesText   String?
+  outerText   String?
+  accessories String[]     @default([])
+  context     Json? // weather/season/event snapshot used for generation
+  createdAt   DateTime     @default(now())
+
+  items OutfitItem[]
+  event Event?
+
+  @@index([userId, createdAt])
+  @@map("outfits")
+}
+
+// Join table linking generated outfits to concrete wardrobe pieces (optional)
+model OutfitItem {
+  id             String           @id @default(cuid())
+  outfitId       String
+  outfit         Outfit           @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  wardrobeItemId String
+  wardrobeItem   WardrobeItem     @relation(fields: [wardrobeItemId], references: [id], onDelete: Cascade)
+  role           ClothingCategory
+
+  @@unique([outfitId, wardrobeItemId])
+  @@map("outfit_items")
+}
+
+model Event {
+  id        String    @id @default(cuid())
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      EventType
+  title     String
+  date      DateTime?
+  notes     String?
+  outfitId  String?   @unique
+  outfit    Outfit?   @relation(fields: [outfitId], references: [id], onDelete: SetNull)
+  createdAt DateTime  @default(now())
+
+  @@index([userId, date])
+  @@map("events")
+}
+
+// ── Chat ─────────────────────────────────────────────────────────────────────
+
+model ChatThread {
+  id        String        @id @default(cuid())
+  userId    String        @db.Uuid
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String        @default("New conversation")
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  messages  ChatMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("chat_threads")
+}
+
+model ChatMessage {
+  id        String     @id @default(cuid())
+  threadId  String
+  thread    ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  role      ChatRole
+  content   String     @db.Text
+  createdAt DateTime   @default(now())
+
+  @@index([threadId, createdAt])
+  @@map("chat_messages")
+}
+
+// ── Billing ──────────────────────────────────────────────────────────────────
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  userId               String             @unique @db.Uuid
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan                 Plan               @default(FREE)
+  status               SubscriptionStatus @default(ACTIVE)
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?            @unique
+  stripePriceId        String?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@map("subscriptions")
+}
+
+// ── Usage metering (free-tier limits / abuse protection) ─────────────────────
+
+model UsageRecord {
+  id      String    @id @default(cuid())
+  userId  String    @db.Uuid
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feature AiFeature
+  // Bucketed per UTC day for cheap quota counting
+  day     DateTime  @db.Date
+  count   Int       @default(0)
+
+  @@unique([userId, feature, day])
+  @@index([userId, day])
+  @@map("usage_records")
+}
